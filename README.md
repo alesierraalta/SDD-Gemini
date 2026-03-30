@@ -11,6 +11,18 @@ Su trabajo es:
 - editar los archivos globales de OpenCode,
 - y aplicar una estrategia Gemini-first por fase usando handoff seguro por `stdin`.
 
+## Alcance de Deteccion
+
+La app trabaja SOLO contra roots globales de OpenCode del usuario actual.
+
+No busca ni intenta detectar `.opencode` dentro del proyecto actual.
+No inspecciona el repositorio donde fue ejecutada para resolver skills SDD.
+
+Los targets soportados son exclusivamente:
+- `~/.config/opencode/AGENTS.md`
+- `~/.config/opencode/skills/...`
+- `~/.opencode/skills/...`
+
 ## Fases soportadas
 
 - `sdd-init`

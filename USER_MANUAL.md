@@ -15,6 +15,18 @@ Este proyecto esta separado de `SyncSkills`.
   - `~/.config/opencode/skills/...`
   - `~/.opencode/skills/...`
 
+## Politica de Deteccion
+
+La app trabaja SOLO con configuracion global de OpenCode.
+
+Nunca busca `.opencode` dentro del proyecto actual.
+Nunca usa el repo donde la ejecutas para descubrir skills SDD.
+
+La resolucion esta limitada a:
+- `~/.config/opencode/AGENTS.md`
+- `~/.config/opencode/skills/...`
+- `~/.opencode/skills/...`
+
 ## Instalacion
 
 Desde la carpeta del proyecto:

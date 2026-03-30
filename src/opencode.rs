@@ -32,6 +32,9 @@ impl OpencodePaths {
             .home_dir()
             .to_path_buf();
 
+        // Global-only resolution by design.
+        // This tool NEVER searches the current project for `.opencode` roots.
+        // It only patches the user-level OpenCode installation.
         Ok(Self {
             agents_path: home.join(".config").join("opencode").join("AGENTS.md"),
             config_skills_root: home.join(".config").join("opencode").join("skills"),
@@ -253,3 +256,140 @@ impl fmt::Display for ApplyError {
 }
 
 impl std::error::Error for ApplyError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn unique_temp_dir(name: &str) -> PathBuf {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("{name}-{stamp}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write(path: &Path, content: &str) {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
+        fs::write(path, content).unwrap();
+    }
+
+    fn temp_paths(root: &Path) -> OpencodePaths {
+        OpencodePaths {
+            agents_path: root.join(".config").join("opencode").join("AGENTS.md"),
+            config_skills_root: root.join(".config").join("opencode").join("skills"),
+            mirror_skills_root: root.join(".opencode").join("skills"),
+        }
+    }
+
+    #[test]
+    fn replace_or_append_block_replaces_existing_managed_block() {
+        let existing = format!(
+            "before\n{start}\nold block\n{end}\nafter\n",
+            start = AGENTS_START,
+            end = AGENTS_END
+        );
+        let replacement = format!("{AGENTS_START}\nnew block\n{AGENTS_END}");
+
+        let updated = replace_or_append_block(&existing, AGENTS_START, AGENTS_END, &replacement);
+
+        assert!(updated.contains("new block"));
+        assert!(!updated.contains("old block"));
+        assert!(updated.starts_with("before"));
+        assert!(updated.contains("after"));
+    }
+
+    #[test]
+    fn upsert_skill_block_inserts_before_step_one() {
+        let existing = "## What to Do\n\n### Step 1: Load Skills\nFollow the rules.\n";
+        let assignment = PhaseAssignment::default();
+
+        let updated = upsert_skill_block(existing, SddPhase::Explore, &assignment);
+
+        let step0 = updated.find("### Step 0: Gemini Phase Draft").unwrap();
+        let step1 = updated.find("### Step 1: Load Skills").unwrap();
+        assert!(step0 < step1);
+        assert!(updated.contains("gemini -m gemini-3.1-pro-preview -p \" \""));
+    }
+
+    #[test]
+    fn remove_block_strips_managed_section_and_keeps_tail() {
+        let existing = format!(
+            "intro\n\n{start}\nmanaged\n{end}\n\nrest\n",
+            start = SKILL_START,
+            end = SKILL_END
+        );
+
+        let updated = remove_block(&existing, SKILL_START, SKILL_END);
+
+        assert!(!updated.contains("managed"));
+        assert!(updated.contains("intro"));
+        assert!(updated.contains("rest"));
+    }
+
+    #[test]
+    fn apply_config_updates_agents_and_enabled_phase_skills() {
+        let root = unique_temp_dir("sdd-gemini-phase-terminal-apply-enabled");
+        let paths = temp_paths(&root);
+        write(&paths.agents_path, "# AGENTS\n");
+
+        let explore_config = paths.config_skills_root.join("sdd-explore").join("SKILL.md");
+        let explore_mirror = paths.mirror_skills_root.join("sdd-explore").join("SKILL.md");
+        write(&explore_config, "## What to Do\n\n### Step 1: Load Skills\n");
+        write(&explore_mirror, "## What to Do\n\n### Step 1: Load Skills\n");
+
+        let mut config = AppConfig::default();
+        let mut assignment = config.assignment(SddPhase::Explore);
+        assignment.enabled = true;
+        assignment.primary_model = "gemini-test-pro".to_string();
+        assignment.fallback_model = "gemini-test-flash".to_string();
+        config.set_assignment(SddPhase::Explore, assignment);
+
+        let summary = apply_config(&paths, &config).unwrap();
+        let agents = fs::read_to_string(&paths.agents_path).unwrap();
+        let config_skill = fs::read_to_string(&explore_config).unwrap();
+        let mirror_skill = fs::read_to_string(&explore_mirror).unwrap();
+
+        assert!(agents.contains("Managed SDD Gemini Routing"));
+        assert!(agents.contains("`sdd-explore` -> primary `gemini-test-pro` -> fallback `gemini-test-flash`"));
+        assert!(config_skill.contains("### Step 0: Gemini Phase Draft"));
+        assert!(config_skill.contains("gemini -m gemini-test-pro -p \" \""));
+        assert!(mirror_skill.contains("gemini -m gemini-test-flash -p \" \""));
+        assert_eq!(summary.updated_skills.len(), 2);
+    }
+
+    #[test]
+    fn apply_config_removes_managed_blocks_for_disabled_phase() {
+        let root = unique_temp_dir("sdd-gemini-phase-terminal-apply-disabled");
+        let paths = temp_paths(&root);
+        write(&paths.agents_path, "# AGENTS\n");
+
+        let verify_config = paths.config_skills_root.join("sdd-verify").join("SKILL.md");
+        let verify_mirror = paths.mirror_skills_root.join("sdd-verify").join("SKILL.md");
+        let managed = format!(
+            "intro\n\n{start}\nmanaged verify\n{end}\n\n### Step 1: Load Skills\n",
+            start = SKILL_START,
+            end = SKILL_END
+        );
+        write(&verify_config, &managed);
+        write(&verify_mirror, &managed);
+
+        let mut config = AppConfig::default();
+        let mut assignment = config.assignment(SddPhase::Verify);
+        assignment.enabled = false;
+        config.set_assignment(SddPhase::Verify, assignment);
+
+        let summary = apply_config(&paths, &config).unwrap();
+        let config_skill = fs::read_to_string(&verify_config).unwrap();
+        let mirror_skill = fs::read_to_string(&verify_mirror).unwrap();
+
+        assert!(!config_skill.contains("managed verify"));
+        assert!(!mirror_skill.contains("managed verify"));
+        assert_eq!(summary.removed_blocks.len(), 2);
+    }
+}

@@ -162,6 +162,13 @@ impl App {
                     },
                 ),
             ]),
+            Line::from(vec![
+                Span::styled("mode: ", Style::default().fg(Color::Blue)),
+                Span::styled(
+                    "global OpenCode only",
+                    Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD),
+                ),
+            ]),
         ])
         .block(
             Block::default()
@@ -302,6 +309,10 @@ impl App {
         lines.push(Line::from(vec![
             Span::styled("- transport: ", Style::default().fg(Color::Blue)),
             Span::styled("complete prompt via stdin", Style::default().fg(Color::Green)),
+        ]));
+        lines.push(Line::from(vec![
+            Span::styled("- target roots: ", Style::default().fg(Color::Blue)),
+            Span::styled("global only", Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD)),
         ]));
 
         let widget = Paragraph::new(Text::from(lines))
