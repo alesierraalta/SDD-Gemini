@@ -11,6 +11,8 @@ Su trabajo es:
 - editar los archivos globales de OpenCode,
 - y aplicar una estrategia Gemini-first por fase usando handoff seguro por `stdin`.
 
+La idea NO es reemplazar SDD por otro workflow. La idea es mantener el mismo flujo SDD y usar Gemini CLI directo desde terminal como Step 0 para consumir cuota desde la terminal mientras se preservan las reglas originales de cada fase.
+
 ## Alcance de Deteccion
 
 La app trabaja SOLO contra roots globales de OpenCode del usuario actual.

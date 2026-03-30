@@ -6,6 +6,8 @@
 
 Este proyecto esta separado de `SyncSkills`.
 
+El objetivo es mantener intacto el flujo SDD original de OpenCode y usar Gemini CLI directo desde terminal como Step 0 para aprovechar cuota desde la terminal sin romper retrieval, persistence, verification ni formato final de cada fase.
+
 ## Requisitos
 
 - Rust instalado (`rustup`, `cargo`)
