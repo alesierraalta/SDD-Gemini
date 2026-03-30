@@ -1,0 +1,53 @@
+# SDD Gemini Phase Terminal
+
+Mini terminal independiente para configurar en que fases del flujo SDD se usa Gemini, con que modelo primario, y con que fallback por capacidad.
+
+## Objetivo
+
+Esta app NO forma parte de `SyncSkills`.
+
+Su trabajo es:
+- guardar una configuracion propia por fase SDD,
+- editar los archivos globales de OpenCode,
+- y aplicar una estrategia Gemini-first por fase usando handoff seguro por `stdin`.
+
+## Fases soportadas
+
+- `sdd-init`
+- `sdd-explore`
+- `sdd-propose`
+- `sdd-spec`
+- `sdd-design`
+- `sdd-tasks`
+- `sdd-apply`
+- `sdd-verify`
+- `sdd-archive`
+
+## Comportamiento de aplicacion
+
+Para cada fase habilitada, la app inserta un bloque administrado en el skill global correspondiente en:
+
+- `~/.config/opencode/skills/<phase>/SKILL.md`
+- `~/.opencode/skills/<phase>/SKILL.md`
+
+Tambien mantiene un bloque global administrado en:
+
+- `~/.config/opencode/AGENTS.md`
+
+## Controles
+
+- `Up/Down`: navegar fases o campos
+- `Tab`: cambiar foco
+- `Enter`: editar o alternar
+- `Esc`: cancelar edicion
+- `s`: guardar config propia
+- `a`: aplicar config a OpenCode
+- `A`: copiar config de la fase actual a todas las fases
+- `r`: resetear fase actual a defaults
+- `q`: salir
+
+## Notas
+
+- La app documenta el patron seguro: `stdin` + `gemini -m <model> -p " "`
+- La app no compila ni ejecuta Gemini por si sola; solo configura la integracion global
+- Si un skill no tiene una estructura esperada, la app intenta insertar el bloque antes de `### Step 1:` o al final de `## What to Do`
