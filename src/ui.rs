@@ -49,10 +49,26 @@ impl Field {
     }
 }
 
+const AVAILABLE_MODELS: [&str; 7] = [
+    "gemini-3.1-pro-preview",
+    "gemini-3-flash-preview",
+    "pro",
+    "flash",
+    "flash-lite",
+    "auto",
+    "custom...",
+];
+
 #[derive(Debug, Clone)]
 struct EditState {
     field: Field,
     buffer: String,
+}
+
+#[derive(Debug, Clone)]
+struct ModelPickerState {
+    field: Field,
+    cursor: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -64,6 +80,7 @@ pub struct App {
     field_cursor: usize,
     focus: Focus,
     editing: Option<EditState>,
+    model_picker: Option<ModelPickerState>,
     status: String,
     dirty: bool,
 }
@@ -82,6 +99,7 @@ impl App {
             field_cursor: 0,
             focus: Focus::Phases,
             editing: None,
+            model_picker: None,
             status: "Ready".to_string(),
             dirty: false,
         }
@@ -135,7 +153,9 @@ impl App {
         self.draw_body(frame, chunks[1]);
         self.draw_footer(frame, chunks[2]);
 
-        if let Some(editing) = &self.editing {
+        if let Some(picker) = &self.model_picker {
+            self.draw_model_picker(frame, picker);
+        } else if let Some(editing) = &self.editing {
             self.draw_modal(frame, editing);
         }
     }
@@ -338,7 +358,7 @@ impl App {
                 Span::styled("Tab", Style::default().fg(Color::Yellow)),
                 Span::raw(" switch focus  "),
                 Span::styled("Enter", Style::default().fg(Color::Yellow)),
-                Span::raw(" edit/toggle  "),
+                Span::raw(" open/toggle/select  "),
                 Span::styled("Esc", Style::default().fg(Color::Yellow)),
                 Span::raw(" cancel"),
             ]),
@@ -394,7 +414,40 @@ impl App {
         frame.render_widget(content, area);
     }
 
+    fn draw_model_picker(&self, frame: &mut ratatui::Frame, picker: &ModelPickerState) {
+        let area = centered_rect(60, 45, frame.area());
+        frame.render_widget(Clear, area);
+
+        let items: Vec<ListItem> = AVAILABLE_MODELS
+            .iter()
+            .map(|model| ListItem::new(*model))
+            .collect();
+        let mut state = ListState::default();
+        state.select(Some(picker.cursor));
+
+        let title = format!("Select {}", picker.field.label());
+        let list = List::new(items)
+            .highlight_style(
+                Style::default()
+                    .fg(Color::Yellow)
+                    .bg(Color::DarkGray)
+                    .add_modifier(Modifier::BOLD),
+            )
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().fg(Color::Yellow))
+                    .title(Span::styled(title, Style::default().fg(Color::Cyan))),
+            );
+        frame.render_stateful_widget(list, area, &mut state);
+    }
+
     fn handle_key(&mut self, key: KeyEvent) -> Result<bool, Box<dyn std::error::Error>> {
+        if self.model_picker.is_some() {
+            self.handle_model_picker_key(key);
+            return Ok(false);
+        }
+
         if self.editing.is_some() {
             self.handle_edit_key(key);
             return Ok(false);
@@ -451,6 +504,44 @@ impl App {
         }
     }
 
+    fn handle_model_picker_key(&mut self, key: KeyEvent) {
+        let Some(picker) = &mut self.model_picker else {
+            return;
+        };
+
+        match key.code {
+            KeyCode::Up => {
+                picker.cursor = move_index(picker.cursor, AVAILABLE_MODELS.len(), -1);
+            }
+            KeyCode::Down => {
+                picker.cursor = move_index(picker.cursor, AVAILABLE_MODELS.len(), 1);
+            }
+            KeyCode::Esc => {
+                self.model_picker = None;
+                self.status = "Model selection cancelled".to_string();
+            }
+            KeyCode::Enter => {
+                let field = picker.field;
+                let selected = AVAILABLE_MODELS[picker.cursor];
+                self.model_picker = None;
+                if selected == "custom..." {
+                    let phase = self.selected_phase();
+                    let assignment = self.config.assignment(phase);
+                    let current = match field {
+                        Field::PrimaryModel => assignment.primary_model,
+                        Field::FallbackModel => assignment.fallback_model,
+                        _ => String::new(),
+                    };
+                    self.start_edit(field, current);
+                } else {
+                    self.set_model_value(field, selected.to_string());
+                    self.status = format!("{} selected", field.label());
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn move_cursor(&mut self, delta: isize) {
         match self.focus {
             Focus::Phases => {
@@ -479,14 +570,35 @@ impl App {
                 self.dirty = true;
                 self.status = format!("{} toggled", field.label());
             }
-            Field::PrimaryModel => self.start_edit(field, assignment.primary_model),
-            Field::FallbackModel => self.start_edit(field, assignment.fallback_model),
+            Field::PrimaryModel => self.open_model_picker(field, &assignment.primary_model),
+            Field::FallbackModel => self.open_model_picker(field, &assignment.fallback_model),
             Field::PromptPlaceholder => self.start_edit(field, assignment.prompt_placeholder),
         }
     }
 
     fn start_edit(&mut self, field: Field, buffer: String) {
         self.editing = Some(EditState { field, buffer });
+    }
+
+    fn open_model_picker(&mut self, field: Field, current_value: &str) {
+        let cursor = AVAILABLE_MODELS
+            .iter()
+            .position(|model| *model == current_value)
+            .unwrap_or(AVAILABLE_MODELS.len().saturating_sub(1));
+        self.model_picker = Some(ModelPickerState { field, cursor });
+        self.status = format!("Selecting {}", field.label());
+    }
+
+    fn set_model_value(&mut self, field: Field, value: String) {
+        let phase = self.selected_phase();
+        let mut assignment = self.config.assignment(phase);
+        match field {
+            Field::PrimaryModel => assignment.primary_model = value,
+            Field::FallbackModel => assignment.fallback_model = value,
+            _ => return,
+        }
+        self.config.set_assignment(phase, assignment);
+        self.dirty = true;
     }
 
     fn commit_edit(&mut self) {
@@ -661,5 +773,53 @@ mod tests {
         }
 
         assert_eq!(app.phase_cursor, 1);
+    }
+
+    #[test]
+    fn enter_on_primary_model_opens_model_picker() {
+        let mut app = test_app();
+        app.focus = Focus::Fields;
+        app.field_cursor = 1;
+
+        let _ = app.handle_key(key(KeyCode::Enter, KeyEventKind::Press)).unwrap();
+
+        let picker = app.model_picker.as_ref().expect("picker should open");
+        assert_eq!(picker.field, Field::PrimaryModel);
+        assert_eq!(AVAILABLE_MODELS[picker.cursor], "gemini-3.1-pro-preview");
+    }
+
+    #[test]
+    fn model_picker_selection_updates_primary_model() {
+        let mut app = test_app();
+        app.focus = Focus::Fields;
+        app.field_cursor = 1;
+
+        let _ = app.handle_key(key(KeyCode::Enter, KeyEventKind::Press)).unwrap();
+        let _ = app.handle_key(key(KeyCode::Down, KeyEventKind::Press)).unwrap();
+        let _ = app.handle_key(key(KeyCode::Enter, KeyEventKind::Press)).unwrap();
+
+        assert!(app.model_picker.is_none());
+        assert_eq!(
+            app.config.assignment(SddPhase::Init).primary_model,
+            "gemini-3-flash-preview"
+        );
+        assert!(app.dirty);
+    }
+
+    #[test]
+    fn custom_model_option_switches_to_edit_mode() {
+        let mut app = test_app();
+        app.focus = Focus::Fields;
+        app.field_cursor = 2;
+
+        let _ = app.handle_key(key(KeyCode::Enter, KeyEventKind::Press)).unwrap();
+        for _ in 0..AVAILABLE_MODELS.len().saturating_sub(1) {
+            let _ = app.handle_key(key(KeyCode::Down, KeyEventKind::Press)).unwrap();
+        }
+        let _ = app.handle_key(key(KeyCode::Enter, KeyEventKind::Press)).unwrap();
+
+        assert!(app.model_picker.is_none());
+        let editing = app.editing.as_ref().expect("custom edit should open");
+        assert_eq!(editing.field, Field::FallbackModel);
     }
 }

@@ -50,7 +50,7 @@ Tambien mantiene un bloque global administrado en:
 
 - `Up/Down`: navegar fases o campos
 - `Tab`: cambiar foco
-- `Enter`: editar o alternar
+- `Enter`: abrir selector, editar o alternar
 - `Esc`: cancelar edicion
 - `s`: guardar config propia
 - `a`: aplicar config a OpenCode

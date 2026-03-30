@@ -74,6 +74,8 @@ Cada fase puede configurar:
 - `Fallback model` - modelo de fallback ante capacidad agotada
 - `Prompt arg` - valor de `-p`, recomendado: `" "`
 
+Al presionar `Enter` sobre `Primary model` o `Fallback model`, la app abre una lista de modelos disponibles. Si eliges `custom...`, se abre la edicion manual del valor actual.
+
 ## Valores por Defecto
 
 - `sdd-explore` habilitada
@@ -87,7 +89,7 @@ Cada fase puede configurar:
 
 - `Up/Down` - navegar fases o campos
 - `Tab` - cambiar foco entre lista de fases y detalle
-- `Enter` - editar un campo o alternar `Enabled`
+- `Enter` - abrir selector, editar un campo o alternar `Enabled`
 - `Esc` - cancelar la edicion actual
 - `s` - guardar la configuracion propia de la app
 - `a` - aplicar la configuracion a OpenCode global
