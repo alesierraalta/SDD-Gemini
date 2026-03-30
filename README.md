@@ -60,6 +60,8 @@ Tambien mantiene un bloque global administrado en:
 
 ## Notas
 
-- La app documenta el patron seguro: `stdin` + `gemini -m <model> -p " "`
+- La app documenta el patron seguro para CLI directo: `stdin` + `gemini -m <model> -p " "`
+- El selector de modelos mezcla aliases/model IDs documentados por `@cli_help` de Gemini CLI con `gemini-3.1-pro-preview`, que se mantiene como opcion explicita del flujo actual
+- El objetivo es ejecutar Gemini directamente desde terminal; no usar wrappers Python para el flujo normal
 - La app no compila ni ejecuta Gemini por si sola; solo configura la integracion global
 - Si un skill no tiene una estructura esperada, la app intenta insertar el bloque antes de `### Step 1:` o al final de `## What to Do`

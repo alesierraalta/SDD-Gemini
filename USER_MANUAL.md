@@ -74,7 +74,7 @@ Cada fase puede configurar:
 - `Fallback model` - modelo de fallback ante capacidad agotada
 - `Prompt arg` - valor de `-p`, recomendado: `" "`
 
-Al presionar `Enter` sobre `Primary model` o `Fallback model`, la app abre una lista de modelos disponibles. Si eliges `custom...`, se abre la edicion manual del valor actual.
+Al presionar `Enter` sobre `Primary model` o `Fallback model`, la app abre una lista de modelos disponibles. La lista actual usa valores documentados por `@cli_help` de Gemini CLI (`auto`, `pro`, `flash`, `flash-lite`, `gemini-3-pro-preview`, `gemini-3-flash-preview`, `gemini-2.5-pro`, `gemini-2.5-flash`) y conserva `gemini-3.1-pro-preview` como opcion explicita del flujo actual. Si eliges `custom...`, se abre la edicion manual del valor actual.
 
 ## Valores por Defecto
 
@@ -163,12 +163,12 @@ Esto instala o compila `sdd-gemini-phase-terminal` como proyecto Rust:
 
 ```bash
 cd "C:\Users\ismar\Downloads\sdd-gemini-phase-terminal"
-+cargo build
-+```
-+
-+Eso solo prepara la app para correr.
-+
-+### 2. Aplicacion de la configuracion a OpenCode
+cargo build
+```
+
+Eso solo prepara la app para correr.
+
+### 2. Aplicacion de la configuracion a OpenCode
 +
 +Esto ocurre dentro de la app, cuando presionas `a`.
 +
@@ -188,7 +188,7 @@ La app aplica este patron:
 - modelo primario configurable
 - fallback configurable por capacidad agotada
 
-Patron esperado:
+Patron esperado usando CLI directo en terminal:
 
 ```bash
 gemini -m <primary-model> -p " "

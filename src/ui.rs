@@ -49,13 +49,16 @@ impl Field {
     }
 }
 
-const AVAILABLE_MODELS: [&str; 7] = [
-    "gemini-3.1-pro-preview",
-    "gemini-3-flash-preview",
+const AVAILABLE_MODELS: [&str; 10] = [
+    "auto",
     "pro",
     "flash",
     "flash-lite",
-    "auto",
+    "gemini-3.1-pro-preview",
+    "gemini-3-pro-preview",
+    "gemini-3-flash-preview",
+    "gemini-2.5-pro",
+    "gemini-2.5-flash",
     "custom...",
 ];
 
@@ -82,6 +85,7 @@ pub struct App {
     editing: Option<EditState>,
     model_picker: Option<ModelPickerState>,
     status: String,
+    last_apply_summary: Option<Vec<String>>,
     dirty: bool,
 }
 
@@ -101,6 +105,7 @@ impl App {
             editing: None,
             model_picker: None,
             status: "Ready".to_string(),
+            last_apply_summary: None,
             dirty: false,
         }
     }
@@ -334,6 +339,17 @@ impl App {
             Span::styled("- target roots: ", Style::default().fg(Color::Blue)),
             Span::styled("global only", Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD)),
         ]));
+
+        if let Some(summary) = &self.last_apply_summary {
+            lines.push(Line::from(""));
+            lines.push(Line::from(Span::styled(
+                "Last apply summary:",
+                Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD),
+            )));
+            for item in summary {
+                lines.push(Line::from(Span::styled(item.as_str(), Style::default().fg(Color::White))));
+            }
+        }
 
         let widget = Paragraph::new(Text::from(lines))
             .wrap(Wrap { trim: false })
@@ -630,6 +646,7 @@ impl App {
     fn apply_to_opencode(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let summary = apply_config(&self.opencode_paths, &self.config)?;
         self.status = render_apply_status(&summary);
+        self.last_apply_summary = Some(build_sdd_apply_summary(&summary, &self.config));
         Ok(())
     }
 
@@ -662,6 +679,22 @@ fn render_apply_status(summary: &ApplySummary) -> String {
         summary.updated_skills.len(),
         summary.removed_blocks.len()
     )
+}
+
+fn build_sdd_apply_summary(summary: &ApplySummary, config: &AppConfig) -> Vec<String> {
+    let enabled_phases: Vec<&'static str> = SddPhase::ALL
+        .into_iter()
+        .filter(|phase| config.assignment(*phase).enabled)
+        .map(|phase| phase.meta().key)
+        .collect();
+
+    vec![
+        format!("status: applied"),
+        format!("target: {}", summary.agents_path.display()),
+        format!("enabled phases: {}", if enabled_phases.is_empty() { "none".to_string() } else { enabled_phases.join(", ") }),
+        format!("skills updated: {}", summary.updated_skills.len()),
+        format!("skills cleaned: {}", summary.removed_blocks.len()),
+    ]
 }
 
 fn move_index(current: usize, len: usize, delta: isize) -> usize {
@@ -795,13 +828,13 @@ mod tests {
         app.field_cursor = 1;
 
         let _ = app.handle_key(key(KeyCode::Enter, KeyEventKind::Press)).unwrap();
-        let _ = app.handle_key(key(KeyCode::Down, KeyEventKind::Press)).unwrap();
+        app.model_picker.as_mut().unwrap().cursor = 5;
         let _ = app.handle_key(key(KeyCode::Enter, KeyEventKind::Press)).unwrap();
 
         assert!(app.model_picker.is_none());
         assert_eq!(
             app.config.assignment(SddPhase::Init).primary_model,
-            "gemini-3-flash-preview"
+            "gemini-3-pro-preview"
         );
         assert!(app.dirty);
     }
@@ -813,13 +846,28 @@ mod tests {
         app.field_cursor = 2;
 
         let _ = app.handle_key(key(KeyCode::Enter, KeyEventKind::Press)).unwrap();
-        for _ in 0..AVAILABLE_MODELS.len().saturating_sub(1) {
-            let _ = app.handle_key(key(KeyCode::Down, KeyEventKind::Press)).unwrap();
-        }
+        app.model_picker.as_mut().unwrap().cursor = AVAILABLE_MODELS.len().saturating_sub(1);
         let _ = app.handle_key(key(KeyCode::Enter, KeyEventKind::Press)).unwrap();
 
         assert!(app.model_picker.is_none());
         let editing = app.editing.as_ref().expect("custom edit should open");
         assert_eq!(editing.field, Field::FallbackModel);
+    }
+
+    #[test]
+    fn build_sdd_apply_summary_returns_subagent_style_lines() {
+        let summary = ApplySummary {
+            agents_path: PathBuf::from("C:/tmp/AGENTS.md"),
+            updated_skills: vec![PathBuf::from("a"), PathBuf::from("b")],
+            removed_blocks: vec![PathBuf::from("c")],
+        };
+        let config = AppConfig::default();
+
+        let lines = build_sdd_apply_summary(&summary, &config);
+
+        assert!(lines.iter().any(|line| line.contains("status: applied")));
+        assert!(lines.iter().any(|line| line.contains("enabled phases: sdd-explore, sdd-verify")));
+        assert!(lines.iter().any(|line| line.contains("skills updated: 2")));
+        assert!(lines.iter().any(|line| line.contains("skills cleaned: 1")));
     }
 }
