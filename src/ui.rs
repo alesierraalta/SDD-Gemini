@@ -170,33 +170,37 @@ impl App {
     }
 
     fn draw_info(&self, frame: &mut ratatui::Frame) {
-        let area = centered_rect(80, 80, frame.area());
+        let area = centered_rect(85, 85, frame.area());
         frame.render_widget(Clear, area);
 
         let lines = vec![
             Line::from(Span::styled(
-                "TUI Component Descriptions",
+                "TUI Component Descriptions & Behavior",
                 Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD),
             )),
             Line::from(""),
             Line::from(Span::styled("Header:", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))),
-            Line::from("  Shows global config path and app status."),
+            Line::from("  - config: Absolute path to the .opencode JSON file being edited."),
+            Line::from("  - dirty: Indicates if there are unsaved changes in memory."),
+            Line::from("  - flow: SDD Gemini Phase terminal implements a 'Gemini -> SDD' orchestration."),
             Line::from(""),
-            Line::from(Span::styled("SDD Phases List (Left):", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))),
-            Line::from("  List of all supported SDD phases. The ◆ icon indicates if a phase is enabled."),
-            Line::from("  Use config to select which ones to sync to agents.md."),
+            Line::from(Span::styled("Actionable Fields (Phase Detail):", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))),
+            Line::from("  - Enabled: If 'on', this phase will use Gemini AI for its logic execution."),
+            Line::from("  - Primary Model: The LLM model used for the first attempt of the phase."),
+            Line::from("  - Fallback Model: The LLM model used if the primary model fails or times out."),
+            Line::from("  - Prompt arg: The specific argument passed to the 'gemini' CLI tool."),
             Line::from(""),
-            Line::from(Span::styled("Phase Detail (Right):", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))),
-            Line::from("  Configure specific models and prompts for the selected phase."),
-            Line::from("  Select 'custom...' on a model picker to type a free-text model name."),
+            Line::from(Span::styled("Understanding 'Apply Behavior':", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))),
+            Line::from("  - primary/fallback: Represents the exact shell command that will be generated."),
+            Line::from("  - transport: Information is passed via stdin to ensure no character escaping issues."),
+            Line::from("  - phase mode: 'Gemini first' means it attempts AI synthesis, then uses SDD as guard."),
+            Line::from("               'Plain SDD' means the phase remains manual or non-AI assisted."),
             Line::from(""),
-            Line::from(Span::styled("Command Bar (Bottom):", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))),
-            Line::from("  [tab]    Switch focus between phases list and fields list"),
-            Line::from("  [a]      Apply the current configuration to agents.md"),
-            Line::from("  [A]      Copy current phase configuration to all phases"),
-            Line::from("  [r]      Reset selected phase to its default configuration"),
-            Line::from("  [s]      Save current configuration to disk"),
-            Line::from("  [i]      Toggle this info panel"),
+            Line::from(Span::styled("Command Bar & Global Actions:", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))),
+            Line::from("  [a] Apply: Synchronizes the current TUI state with the AGENTS.md file in the project."),
+            Line::from("  [s] Save: Persists the current configuration to the .opencode file on disk."),
+            Line::from("  [A] Copy-All: Takes the current selected phase config and applies it to every other phase."),
+            Line::from("  [r] Reset: Restores the selected phase to its factory default configuration."),
             Line::from(""),
             Line::from(Span::styled("Press [Esc], [Enter], or [i] to close this panel.", Style::default().fg(Color::Gray))),
         ];
