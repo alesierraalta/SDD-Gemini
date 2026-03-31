@@ -143,7 +143,9 @@ El proceso real es este:
    - pasar el prompt completo por `stdin`
    - usar `gemini -m <primary-model> -p " "`
    - si hay `429 RESOURCE_EXHAUSTED` o `MODEL_CAPACITY_EXHAUSTED`, reintentar con `fallback-model`
-   - usar la salida de Gemini como draft principal de la fase
+   - si Gemini sigue fallando, continuar con la fase SDD normal
+   - reportar explícitamente que Gemini falló antes del fallback
+   - usar la salida de Gemini como draft principal de la fase cuando Step 0 funciona
 5. Ese bloque se escribe tanto en:
    - `~/.config/opencode/skills/<phase>/SKILL.md`
    - `~/.opencode/skills/<phase>/SKILL.md`
@@ -171,15 +173,15 @@ cargo build
 Eso solo prepara la app para correr.
 
 ### 2. Aplicacion de la configuracion a OpenCode
-+
-+Esto ocurre dentro de la app, cuando presionas `a`.
-+
-+Ese paso no instala paquetes: modifica archivos globales de OpenCode para que ciertas fases SDD queden configuradas con Gemini-first.
-+
-+O sea:
-+
-+- `cargo build` / `cargo run` = instalar o ejecutar la app
-+- `a` dentro de la app = instalar la configuracion sobre OpenCode global
+
+Esto ocurre dentro de la app, cuando presionas `a`.
+
+Ese paso no instala paquetes: modifica archivos globales de OpenCode para que ciertas fases SDD queden configuradas con Gemini-first.
+
+O sea:
+
+- `cargo build` / `cargo run` = instalar o ejecutar la app
+- `a` dentro de la app = instalar la configuracion sobre OpenCode global
 
 ## Estrategia Gemini Configurada
 

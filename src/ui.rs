@@ -148,7 +148,7 @@ impl App {
 
     fn draw(&self, frame: &mut ratatui::Frame) {
         let chunks = Layout::vertical([
-            Constraint::Length(3),
+            Constraint::Length(6),
             Constraint::Min(0),
             Constraint::Length(4),
         ])
@@ -168,10 +168,18 @@ impl App {
     fn draw_header(&self, frame: &mut ratatui::Frame, area: Rect) {
         let title = Paragraph::new(vec![
             Line::from(Span::styled(
-                "SDD GEMINI PHASE TERMINAL",
+                "╔══════════════════════════════════════╗",
+                Style::default().fg(Color::DarkGray),
+            )),
+            Line::from(Span::styled(
+                "║      SDD GEMINI PHASE TERMINAL       ║",
                 Style::default()
                     .fg(Color::Cyan)
                     .add_modifier(Modifier::BOLD),
+            )),
+            Line::from(Span::styled(
+                "╚══════════════════════════════════════╝",
+                Style::default().fg(Color::DarkGray),
             )),
             Line::from(vec![
                 Span::styled("config: ", Style::default().fg(Color::Blue)),
@@ -193,12 +201,15 @@ impl App {
                     "global OpenCode only",
                     Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD),
                 ),
+                Span::raw("    "),
+                Span::styled("flow: ", Style::default().fg(Color::Blue)),
+                Span::styled("Gemini -> SDD", Style::default().fg(Color::Green).add_modifier(Modifier::BOLD)),
             ]),
         ])
         .block(
             Block::default()
                 .borders(Borders::ALL)
-                .title(Span::styled("Overview", Style::default().fg(Color::Cyan))),
+                .title(Span::styled("┤ Overview ├", Style::default().fg(Color::Cyan))),
         );
         frame.render_widget(title, area);
     }
@@ -221,6 +232,10 @@ impl App {
                     Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
                 };
                 ListItem::new(Line::from(vec![
+                    Span::styled(
+                        if assignment.enabled { "◆ " } else { "◇ " },
+                        marker_style,
+                    ),
                     Span::styled(
                         if assignment.enabled { "[on] " } else { "[off] " },
                         marker_style,
@@ -339,6 +354,21 @@ impl App {
             Span::styled("- target roots: ", Style::default().fg(Color::Blue)),
             Span::styled("global only", Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD)),
         ]));
+        lines.push(Line::from(vec![
+            Span::styled("- phase mode: ", Style::default().fg(Color::Blue)),
+            Span::styled(
+                if self.config.assignment(phase).enabled {
+                    "Gemini first -> SDD fallback"
+                } else {
+                    "Plain SDD"
+                },
+                if self.config.assignment(phase).enabled {
+                    Style::default().fg(Color::Green).add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default().fg(Color::Gray)
+                },
+            ),
+        ]));
 
         if let Some(summary) = &self.last_apply_summary {
             lines.push(Line::from(""));
@@ -368,37 +398,23 @@ impl App {
 
     fn draw_footer(&self, frame: &mut ratatui::Frame, area: Rect) {
         let help = vec![
+            Line::from(Span::styled(
+                "[↑↓] move   [tab] focus   [enter] select   [esc] cancel",
+                Style::default().fg(Color::Yellow),
+            )),
+            Line::from(Span::styled(
+                "[s] save   [a] apply   [A] copy-all   [r] reset   [q] quit",
+                Style::default().fg(Color::Green).add_modifier(Modifier::BOLD),
+            )),
             Line::from(vec![
-                Span::styled("Up/Down", Style::default().fg(Color::Yellow)),
-                Span::raw(" navigate  "),
-                Span::styled("Tab", Style::default().fg(Color::Yellow)),
-                Span::raw(" switch focus  "),
-                Span::styled("Enter", Style::default().fg(Color::Yellow)),
-                Span::raw(" open/toggle/select  "),
-                Span::styled("Esc", Style::default().fg(Color::Yellow)),
-                Span::raw(" cancel"),
-            ]),
-            Line::from(vec![
-                Span::styled("s", Style::default().fg(Color::Green).add_modifier(Modifier::BOLD)),
-                Span::raw(" save  "),
-                Span::styled("a", Style::default().fg(Color::Green).add_modifier(Modifier::BOLD)),
-                Span::raw(" apply  "),
-                Span::styled("A", Style::default().fg(Color::Green).add_modifier(Modifier::BOLD)),
-                Span::raw(" copy-all  "),
-                Span::styled("r", Style::default().fg(Color::Green).add_modifier(Modifier::BOLD)),
-                Span::raw(" reset  "),
-                Span::styled("q", Style::default().fg(Color::Green).add_modifier(Modifier::BOLD)),
-                Span::raw(" quit"),
-            ]),
-            Line::from(vec![
-                Span::styled("status: ", Style::default().fg(Color::Blue)),
+                Span::styled("status » ", Style::default().fg(Color::Blue)),
                 Span::styled(self.status.as_str(), status_style(&self.status)),
             ]),
         ];
         let widget = Paragraph::new(help).block(
             Block::default()
                 .borders(Borders::ALL)
-                .title(Span::styled("Help", Style::default().fg(Color::Cyan))),
+                .title(Span::styled("┤ Command Bar ├", Style::default().fg(Color::Cyan))),
         );
         frame.render_widget(widget, area);
     }

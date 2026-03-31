@@ -131,6 +131,8 @@ fn render_agents_block(config: &AppConfig) -> String {
         "## Managed SDD Gemini Routing".to_string(),
         "".to_string(),
         "This block is managed by `sdd-gemini-phase-terminal`.".to_string(),
+        "Enabled phases are Gemini-managed: they run Gemini first and fall back to normal SDD if Gemini fails.".to_string(),
+        "Disabled phases remain plain SDD with no Gemini injection.".to_string(),
         "Configured phases keep the original SDD contract, persistence rules, execution order, and return format.".to_string(),
         "Gemini is injected only as Step 0 draft generation via direct terminal CLI using shell-safe stdin handoff for the COMPLETE launch prompt.".to_string(),
         "Do not interpolate the full launch prompt directly into the shell command.".to_string(),
@@ -203,7 +205,7 @@ fn render_skill_block(phase: SddPhase, assignment: &PhaseAssignment) -> String {
     let output_label = phase.meta().output_label;
     let phase_key = phase.meta().key;
     format!(
-        "{SKILL_START}\n### Step 0: Gemini Phase Draft\n\nBefore any other work for `{phase_key}`, execute Gemini directly from the terminal using a shell-safe stdin handoff for the COMPLETE launch prompt with `gemini -m {primary} -p \"{prompt}\"`. Do NOT interpolate the full launch prompt directly into the shell command. If Gemini returns a capacity failure such as `429 RESOURCE_EXHAUSTED` or `MODEL_CAPACITY_EXHAUSTED`, retry Step 0 once using the same stdin handoff with `gemini -m {fallback} -p \"{prompt}\"`. You MUST capture Gemini's response and use it as the PRIMARY draft and visible backbone of your {output_label}. Then continue the original SDD flow for this phase unchanged: keep the same retrieval rules, persistence contract, execution order, verification requirements, and return format already defined in this skill. Use Gemini quota from the terminal, but preserve the exact SDD lifecycle semantics of `{phase_key}`. If Gemini is unavailable or both model attempts fail, continue normally and mention the failure in your returned risks/notes.\n{SKILL_END}",
+        "{SKILL_START}\n### Step 0: Gemini Phase Draft\n\nWhen this phase is enabled for Gemini, run Gemini first for `{phase_key}` using direct terminal CLI with a shell-safe stdin handoff for the COMPLETE launch prompt: `gemini -m {primary} -p \"{prompt}\"`. Do NOT interpolate the full launch prompt directly into the shell command. If Gemini returns a capacity failure such as `429 RESOURCE_EXHAUSTED` or `MODEL_CAPACITY_EXHAUSTED`, retry Step 0 once using the same stdin handoff with `gemini -m {fallback} -p \"{prompt}\"`. You MUST capture Gemini's response and use it as the PRIMARY draft and visible backbone of your {output_label}. If Gemini is unavailable or both model attempts fail, continue with the normal SDD flow for `{phase_key}` and explicitly report that Gemini failed before fallback. After Step 0 (successful or failed), continue the original SDD flow for this phase unchanged: keep the same retrieval rules, persistence contract, execution order, verification requirements, and return format already defined in this skill. Use Gemini quota from the terminal, but preserve the exact SDD lifecycle semantics of `{phase_key}`.\n{SKILL_END}",
         phase_key = phase_key,
         primary = assignment.primary_model,
         fallback = assignment.fallback_model,
@@ -319,6 +321,7 @@ mod tests {
         let step1 = updated.find("### Step 1: Load Skills").unwrap();
         assert!(step0 < step1);
         assert!(updated.contains("gemini -m gemini-3.1-pro-preview -p \" \""));
+        assert!(updated.contains("continue with the normal SDD flow for `sdd-explore` and explicitly report that Gemini failed before fallback"));
         assert!(updated.contains("continue the original SDD flow for this phase unchanged"));
         assert!(updated.contains("preserve the exact SDD lifecycle semantics of `sdd-explore`"));
     }
@@ -362,10 +365,13 @@ mod tests {
         let mirror_skill = fs::read_to_string(&explore_mirror).unwrap();
 
         assert!(agents.contains("Managed SDD Gemini Routing"));
+        assert!(agents.contains("Enabled phases are Gemini-managed: they run Gemini first and fall back to normal SDD if Gemini fails"));
+        assert!(agents.contains("Disabled phases remain plain SDD with no Gemini injection"));
         assert!(agents.contains("keep the original SDD contract, persistence rules, execution order, and return format"));
         assert!(agents.contains("`sdd-explore` -> primary `gemini-test-pro` -> fallback `gemini-test-flash`"));
         assert!(config_skill.contains("### Step 0: Gemini Phase Draft"));
         assert!(config_skill.contains("gemini -m gemini-test-pro -p \" \""));
+        assert!(config_skill.contains("continue with the normal SDD flow for `sdd-explore` and explicitly report that Gemini failed before fallback"));
         assert!(config_skill.contains("preserve the exact SDD lifecycle semantics of `sdd-explore`"));
         assert!(mirror_skill.contains("gemini -m gemini-test-flash -p \" \""));
         assert_eq!(summary.updated_skills.len(), 2);

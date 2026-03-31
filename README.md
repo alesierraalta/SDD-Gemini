@@ -13,6 +13,10 @@ Su trabajo es:
 
 La idea NO es reemplazar SDD por otro workflow. La idea es mantener el mismo flujo SDD y usar Gemini CLI directo desde terminal como Step 0 para consumir cuota desde la terminal mientras se preservan las reglas originales de cada fase.
 
+Regla operativa:
+- `Enabled = on` -> Gemini primero para esa fase, y si falla, fallback a SDD normal con aviso explícito.
+- `Enabled = off` -> SDD normal, sin Gemini.
+
 ## Alcance de Deteccion
 
 La app trabaja SOLO contra roots globales de OpenCode del usuario actual.
