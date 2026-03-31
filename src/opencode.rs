@@ -11,6 +11,8 @@ const AGENTS_END: &str = "<!-- sdd-gemini-phase-terminal:end -->";
 const SKILL_START: &str = "<!-- sdd-gemini-phase-terminal:start -->";
 const SKILL_END: &str = "<!-- sdd-gemini-phase-terminal:end -->";
 
+/// Data structure representing application-wide state.
+
 #[derive(Debug, Clone)]
 pub struct ApplySummary {
     pub agents_path: PathBuf,

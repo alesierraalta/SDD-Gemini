@@ -1,7 +1,7 @@
 use std::io;
 use std::time::Duration;
 
-use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, KeyEventState};
+use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
 use crossterm::execute;
 use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
@@ -13,7 +13,7 @@ use ratatui::text::{Line, Text};
 use ratatui::widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph, Wrap};
 use ratatui::Terminal;
 
-use crate::config::{AppConfig, ConfigStore, PhaseAssignment};
+use crate::config::{AppConfig, ConfigStore};
 use crate::opencode::{apply_config, ApplySummary, OpencodePaths};
 use crate::phases::SddPhase;
 
@@ -87,6 +87,7 @@ pub struct App {
     status: String,
     last_apply_summary: Option<Vec<String>>,
     dirty: bool,
+    info_open: bool,
 }
 
 impl App {
@@ -107,6 +108,7 @@ impl App {
             status: "Ready".to_string(),
             last_apply_summary: None,
             dirty: false,
+            info_open: false,
         }
     }
 
@@ -158,11 +160,56 @@ impl App {
         self.draw_body(frame, chunks[1]);
         self.draw_footer(frame, chunks[2]);
 
-        if let Some(picker) = &self.model_picker {
+        if self.info_open {
+            self.draw_info(frame);
+        } else if let Some(picker) = &self.model_picker {
             self.draw_model_picker(frame, picker);
         } else if let Some(editing) = &self.editing {
             self.draw_modal(frame, editing);
         }
+    }
+
+    fn draw_info(&self, frame: &mut ratatui::Frame) {
+        let area = centered_rect(80, 80, frame.area());
+        frame.render_widget(Clear, area);
+
+        let lines = vec![
+            Line::from(Span::styled(
+                "TUI Component Descriptions",
+                Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD),
+            )),
+            Line::from(""),
+            Line::from(Span::styled("Header:", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))),
+            Line::from("  Shows global config path and app status."),
+            Line::from(""),
+            Line::from(Span::styled("SDD Phases List (Left):", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))),
+            Line::from("  List of all supported SDD phases. The ◆ icon indicates if a phase is enabled."),
+            Line::from("  Use config to select which ones to sync to agents.md."),
+            Line::from(""),
+            Line::from(Span::styled("Phase Detail (Right):", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))),
+            Line::from("  Configure specific models and prompts for the selected phase."),
+            Line::from("  Select 'custom...' on a model picker to type a free-text model name."),
+            Line::from(""),
+            Line::from(Span::styled("Command Bar (Bottom):", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))),
+            Line::from("  [tab]    Switch focus between phases list and fields list"),
+            Line::from("  [a]      Apply the current configuration to agents.md"),
+            Line::from("  [A]      Copy current phase configuration to all phases"),
+            Line::from("  [r]      Reset selected phase to its default configuration"),
+            Line::from("  [s]      Save current configuration to disk"),
+            Line::from("  [i]      Toggle this info panel"),
+            Line::from(""),
+            Line::from(Span::styled("Press [Esc], [Enter], or [i] to close this panel.", Style::default().fg(Color::Gray))),
+        ];
+
+        let widget = Paragraph::new(Text::from(lines))
+            .wrap(Wrap { trim: false })
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().fg(Color::Yellow))
+                    .title(Span::styled("Help / Info", Style::default().fg(Color::Cyan))),
+            );
+        frame.render_widget(widget, area);
     }
 
     fn draw_header(&self, frame: &mut ratatui::Frame, area: Rect) {
@@ -399,7 +446,7 @@ impl App {
     fn draw_footer(&self, frame: &mut ratatui::Frame, area: Rect) {
         let help = vec![
             Line::from(Span::styled(
-                "[↑↓] move   [tab] focus   [enter] select   [esc] cancel",
+                "[↑↓] move   [tab] focus   [enter] select   [esc] cancel   [i] info",
                 Style::default().fg(Color::Yellow),
             )),
             Line::from(Span::styled(
@@ -475,6 +522,16 @@ impl App {
     }
 
     fn handle_key(&mut self, key: KeyEvent) -> Result<bool, Box<dyn std::error::Error>> {
+        if self.info_open {
+            match key.code {
+                KeyCode::Esc | KeyCode::Char('i') | KeyCode::Enter => {
+                    self.info_open = false;
+                }
+                _ => {}
+            }
+            return Ok(false);
+        }
+
         if self.model_picker.is_some() {
             self.handle_model_picker_key(key);
             return Ok(false);
@@ -501,6 +558,7 @@ impl App {
             KeyCode::Char('a') => self.apply_to_opencode()?,
             KeyCode::Char('A') => self.copy_current_phase_to_all(),
             KeyCode::Char('r') => self.reset_current_phase(),
+            KeyCode::Char('i') => self.info_open = true,
             _ => {}
         }
 
@@ -757,6 +815,7 @@ fn centered_rect(percent_x: u16, percent_y: u16, area: Rect) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crossterm::event::{KeyEventState, KeyModifiers};
     use std::path::PathBuf;
 
     fn test_app() -> App {

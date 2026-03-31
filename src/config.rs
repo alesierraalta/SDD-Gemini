@@ -32,6 +32,8 @@ impl Default for PhaseAssignment {
     }
 }
 
+/// Main configuration registry for Phase-Terminal. Holds assignment profiles mapped by SDD key.
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AppConfig {
     pub phases: BTreeMap<String, PhaseAssignment>,
@@ -70,9 +72,10 @@ impl AppConfig {
 }
 
 fn default_assignment_for(phase: SddPhase) -> PhaseAssignment {
-    let mut assignment = PhaseAssignment::default();
-    assignment.enabled = matches!(phase, SddPhase::Explore | SddPhase::Verify);
-    assignment
+    PhaseAssignment {
+        enabled: matches!(phase, SddPhase::Explore | SddPhase::Verify),
+        ..PhaseAssignment::default()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

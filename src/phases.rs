@@ -83,9 +83,7 @@ impl SddPhase {
         }
     }
 
-    pub fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|phase| phase.meta().key == key)
-    }
+
 }
 
 impl fmt::Display for SddPhase {
